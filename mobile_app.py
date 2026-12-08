@@ -30,14 +30,14 @@ MAX_IMAGE_PIXELS = 16_000_000
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
 THEME_COLORS = {
     "Biru": ("#DCEBFA", "#17324D", ft.ThemeMode.LIGHT),
-    "Hejo": ("#DDF1E3", "#1D3D2A", ft.ThemeMode.LIGHT),
+    "Hejo": ("#FFFFFF", "#07564B", ft.ThemeMode.LIGHT),
     "Ungu": ("#EAE2F5", "#39294D", ft.ThemeMode.LIGHT),
     "Poék": ("#252A31", "#F2F4F7", ft.ThemeMode.DARK),
     "Krem": ("#F2EBDD", "#443A2D", ft.ThemeMode.LIGHT),
 }
 PAGE_BACKGROUNDS = {
     "Biru": "#F6F9FC",
-    "Hejo": "#F4FAF5",
+    "Hejo": "#F3F8F5",
     "Ungu": "#F9F7FC",
     "Poék": "#121820",
     "Krem": "#FAF7F1",
@@ -86,7 +86,7 @@ def main(page: ft.Page) -> None:
 
     state: dict[str, Any] = {
         "uid": "",
-        "api_url": "",
+        "api_url": "https://github.dev",
         "admin_token": "",
         "guest_token": "",
         "guest": False,
@@ -105,7 +105,7 @@ def main(page: ft.Page) -> None:
         "admin_chat_id": None,
         "custom_title": "JH Asisten AI",
         "custom_logo": "",
-        "theme": "Biru",
+        "theme": "Hejo",
         "font": "Default",
         "api_key_override": "",
     }
@@ -207,9 +207,14 @@ def main(page: ft.Page) -> None:
         return ft.Container(
             content=content,
             padding=padding,
-            border=ft.border.all(1, "#D7DEE8"),
-            border_radius=12,
+            border=ft.border.all(1, "#E2EBE6"),
+            border_radius=18,
             bgcolor=surface,
+            shadow=ft.BoxShadow(
+                blur_radius=16,
+                color="#14074B41",
+                offset=ft.Offset(0, 5),
+            ),
         )
 
     def label_value(label: str, value: Any) -> ft.Control:
@@ -438,7 +443,7 @@ def main(page: ft.Page) -> None:
         state["recording_path"] = ""
         render()
 
-    async def send_message(_: Any) -> None:
+    async def send_message(_=None) -> None:
         if state["working"]:
             return
         question = str(state.get("composer_value", "")).strip()
@@ -584,6 +589,9 @@ def main(page: ft.Page) -> None:
                 payload={"name": name},
             )
             state.setdefault("history_stats", {})["name"] = result["name"]
+            await page.client_storage.set_async(
+                "jh_asisten_user_name", result["name"]
+            )
             show_notice("Nami pangguna parantos disimpen.")
             state["screen"] = "Obrolan"
             await refresh_bootstrap()
@@ -916,8 +924,19 @@ def main(page: ft.Page) -> None:
 
     def _display_user_message(message: dict[str, Any], index: int) -> ft.Control:
         role = message.get("role", "assistant")
+        is_user = role == "user"
+        avatar = ft.CircleAvatar(
+            content=ft.Text("A" if is_user else "JH", size=12, weight=ft.FontWeight.BOLD),
+            bgcolor="#D3A64B" if is_user else "#07564B",
+            color="#FFFFFF",
+            radius=18,
+        )
         inner: list[ft.Control] = [
-            ft.Text("Anjeun" if role == "user" else "JH Asisten AI", weight=ft.FontWeight.BOLD),
+            ft.Text(
+                "Anjeun" if is_user else "JH Asisten AI",
+                weight=ft.FontWeight.BOLD,
+                color="#07564B",
+            ),
             ft.Markdown(str(message.get("content", "")), selectable=True),
         ]
         for encoded in message.get("images", [])[:MAX_IMAGE_COUNT]:
@@ -954,7 +973,29 @@ def main(page: ft.Page) -> None:
                 inner.append(ft.Row(feedback_row, wrap=True))
             elif message.get("feedback_sent"):
                 inner.append(ft.Text("Eupan balik parantos dikirim.", size=12))
-        return box(ft.Column(inner, spacing=8), padding=12)
+        bubble = ft.Container(
+            content=ft.Column(inner, spacing=8),
+            width=max(180, min((page.width or 390) * 0.76, 360)),
+            padding=14,
+            border=ft.border.all(1, "#E2EBE6"),
+            border_radius=18,
+            bgcolor="#E6F3EC" if is_user else "#FFFFFF",
+            shadow=ft.BoxShadow(
+                blur_radius=12,
+                color="#12074B41",
+                offset=ft.Offset(0, 4),
+            ),
+        )
+        return ft.Row(
+            [bubble, avatar] if is_user else [avatar, bubble],
+            alignment=(
+                ft.MainAxisAlignment.END
+                if is_user
+                else ft.MainAxisAlignment.START
+            ),
+            vertical_alignment=ft.CrossAxisAlignment.START,
+            spacing=8,
+        )
 
     def show_negative_feedback(index: int) -> None:
         reasons = ["Kaluar tina kontéks", "Salah", "Teu lengkep"]
@@ -1132,7 +1173,10 @@ def main(page: ft.Page) -> None:
         name = ft.TextField(
             label="Nami pangguna",
             max_length=30,
-            value=str(state.get("history_stats", {}).get("name", "")),
+            value=str(
+                state.get("history_stats", {}).get("name")
+                or state.get("pending_user_name", "")
+            ),
         )
         runtime = state.get("runtime", {})
         contents: list[ft.Control] = [
@@ -1173,6 +1217,118 @@ def main(page: ft.Page) -> None:
                             ft.ElevatedButton(
                                 "Buka mode tamu",
                                 on_click=lambda _: page.run_task(login_guest, code.value or ""),
+                            ),
+                        ],
+                        spacing=8,
+                    )
+                )
+            )
+        return contents
+
+    def render_access_gate() -> list[ft.Control]:
+        name = ft.TextField(
+            label="Nami pangguna",
+            max_length=30,
+            value=str(state.get("history_stats", {}).get("name", "")),
+            on_change=lambda event: state.__setitem__(
+                "pending_user_name", event.control.value
+            ),
+        )
+        code = ft.TextField(
+            label="Sandi mode tamu",
+            password=True,
+            can_reveal_password=True,
+        )
+        runtime = state.get("runtime", {})
+        guest_emergency = bool(runtime.get("guest_emergency_enabled"))
+        contents: list[ft.Control] = [
+            box(
+                ft.Column(
+                    [
+                        ft.Text(
+                            "Sampurasun!",
+                            size=25,
+                            weight=ft.FontWeight.BOLD,
+                            color="#07564B",
+                        ),
+                        ft.Text(
+                            "Mangga lebetkeun nami pangguna sateuacan ngamimitian paguneman."
+                        ),
+                        ft.Text(
+                            "Nami dipaké supados gampil dipaluruh upami aya kasalahan "
+                            "atanapi pamundut bantosan. Cekap nami panggilan.",
+                            color="#536273",
+                        ),
+                        name,
+                        ft.ElevatedButton(
+                            "Simpen nami sareng teraskeun",
+                            on_click=lambda _: page.run_task(
+                                save_profile, name.value or ""
+                            ),
+                            style=ft.ButtonStyle(
+                                bgcolor="#07564B",
+                                color="#FFFFFF",
+                            ),
+                            expand=True,
+                        ),
+                    ],
+                    spacing=12,
+                ),
+                padding=20,
+            ),
+            box(
+                ft.Column(
+                    [
+                        ft.Text(
+                            "Atanapi lebet salaku tamu",
+                            size=18,
+                            weight=ft.FontWeight.BOLD,
+                            color="#07564B",
+                        ),
+                        ft.Text(
+                            "Mode tamu diwatesanan; riwayat paguneman moal disimpen.",
+                            color="#765B25",
+                        ),
+                        ft.Text(
+                            "Mode darurat nuju dibuka."
+                            if guest_emergency
+                            else "Lebetkeun sandi mode tamu anu dipasihkeun ku admin."
+                        ),
+                        *([] if guest_emergency else [code]),
+                        ft.ElevatedButton(
+                            "Buka mode tamu",
+                            on_click=lambda _: page.run_task(
+                                login_guest,
+                                "" if guest_emergency else (code.value or ""),
+                            ),
+                            style=ft.ButtonStyle(
+                                bgcolor="#D3A64B",
+                                color="#17251F",
+                            ),
+                            expand=True,
+                        ),
+                    ],
+                    spacing=10,
+                ),
+                padding=20,
+            ),
+        ]
+        if not state["api_url"]:
+            api_url = ft.TextField(
+                label="URL backend FastAPI",
+                value=state.get("api_url", ""),
+            )
+            contents.append(
+                box(
+                    ft.Column(
+                        [
+                            ft.Text("Sambungkeun heula ka backend"),
+                            api_url,
+                            ft.ElevatedButton(
+                                "Simpen URL backend",
+                                on_click=lambda _: page.run_task(
+                                    save_api_url, api_url.value or ""
+                                ),
                             ),
                         ],
                         spacing=8,
@@ -2367,6 +2523,9 @@ def main(page: ft.Page) -> None:
         state["guest"] = bool(
             await page.client_storage.get_async("jh_asisten_guest_mode")
         )
+        state["pending_user_name"] = (
+            await page.client_storage.get_async("jh_asisten_user_name") or ""
+        )
         for key in ("custom_title", "theme", "font"):
             saved = await page.client_storage.get_async(f"jh_asisten_{key}")
             if saved:
@@ -2384,14 +2543,14 @@ def main(page: ft.Page) -> None:
         page.theme_mode = theme_mode
         page.bgcolor = PAGE_BACKGROUNDS.get(state["theme"], "#F6F9FC")
         title = str(state["custom_title"]).strip() or "JH Asisten AI"
-        top_controls: list[ft.Control] = [
+        brand_header = box(
             ft.Row(
                 [
                     ft.Image(
                         src_base64=state["custom_logo"],
                         src="app_icon.png" if not state["custom_logo"] else None,
-                        width=42,
-                        height=42,
+                        width=46,
+                        height=46,
                         fit=ft.ImageFit.CONTAIN,
                     ),
                     ft.Column(
@@ -2400,16 +2559,50 @@ def main(page: ft.Page) -> None:
                                 title,
                                 size=20,
                                 weight=ft.FontWeight.BOLD,
+                                color="#07564B",
                                 font_family=FONT_FAMILIES.get(state["font"]),
                             ),
-                            ft.Text("Naroskeun · Nalaah · Milari", size=12, color="#536273"),
+                            ft.Text(
+                                "Naroskeun · Nalaah · Milari",
+                                size=12,
+                                color="#64746C",
+                            ),
                         ],
                         spacing=0,
                         expand=True,
                     ),
+                    ft.Container(
+                        content=ft.Text("JH", color="#FFFFFF", weight=ft.FontWeight.BOLD),
+                        padding=10,
+                        border_radius=24,
+                        bgcolor="#D3A64B",
+                    ),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=12,
             ),
+            padding=14,
+        )
+        name_missing = not str(
+            state.get("history_stats", {}).get("name", "")
+        ).strip()
+        if not state["guest"] and name_missing:
+            top_controls: list[ft.Control] = [brand_header]
+            if state.get("notice"):
+                color = "#A21D1D" if state.get("notice_error") else "#1F6D3A"
+                top_controls.append(ft.Text(state["notice"], color=color))
+            page.add(
+                ft.Column(
+                    [*top_controls, *( [ft.Text(state["notice"], color="#A21D1D" if state.get("notice_error") else "#1F6D3A", weight=ft.FontWeight.BOLD)] if state.get("notice") else [] ), *render_access_gate()],
+                    spacing=16,
+                    expand=True,
+                    scroll=ft.ScrollMode.AUTO,
+                )
+            )
+            page.update()
+            return
+        top_controls: list[ft.Control] = [
+            brand_header,
             ft.Row(
                 [
                     nav_button("Obrolan"),
