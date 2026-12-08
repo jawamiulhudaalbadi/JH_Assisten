@@ -128,6 +128,13 @@ _oauth_flows: dict[str, tuple[Any, str, float]] = {}
 
 
 def _read_runtime_secrets() -> dict[str, Any]:
+    import tomllib
+    for sp in ("/etc/secrets/secrets.toml", ".streamlit/secrets.toml"):
+        if os.path.isfile(sp):
+            with open(sp, "rb") as f:
+                for k, v in tomllib.load(f).items():
+                    os.environ.setdefault(k, json.dumps(v) if isinstance(v, (dict, list)) else str(v))
+    os.environ.setdefault("GOOGLE_API_KEY_INDEX", os.environ.get("GOOGLE_API_KEY", ""))
     """Read server configuration from environment variables only."""
     values: dict[str, Any] = dict(os.environ)
     firebase_json = values.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
