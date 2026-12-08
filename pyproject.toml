@@ -1,0 +1,55 @@
+[project]
+name = "jh-asisten-mobile"
+version = "1.0.0"
+description = "JH Asisten AI Android client"
+requires-python = ">=3.10"
+dependencies = [
+    "flet==0.28.3",
+    "flet-audio-recorder==0.1.0",
+    "httpx>=0.27,<1",
+    "pillow>=10,<12",
+]
+
+[tool.flet]
+org = "id.jh.asisten"
+product = "JH Asisten AI"
+company = "JH Asisten"
+copyright = "Copyright (C) 2026"
+permissions = ["microphone", "photo_library"]
+
+[tool.flet.android]
+min_sdk_version = 23
+
+[tool.flet.flutter.pubspec.dependency_overrides]
+record_platform_interface = "1.2.0"
+
+[tool.flet.app]
+path = "."
+module = "mobile_app"
+assets_dir = "assets"
+exclude = [
+    "app.py",
+    "backend_api.py",
+    "services",
+    "tests",
+    "faiss_index",
+    "chat_history",
+    ".git",
+    ".github",
+    ".pytest_cache",
+    ".venv",
+    "__pycache__",
+    "private_config.json",
+    "credentials.json",
+    "token.json",
+    "service-account.json",
+    ".streamlit",
+    ".env",
+    ".env.*",
+    "*.pyc",
+    "*.log",
+    "requirements.txt",
+    "requirements-api.txt",
+    "requirements-mobile.txt",
+    "README.md",
+]

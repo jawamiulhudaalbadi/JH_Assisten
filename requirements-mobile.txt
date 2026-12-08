@@ -1,0 +1,4 @@
+flet==0.28.3
+flet-audio-recorder==0.1.0
+httpx>=0.27,<1
+pillow>=10,<12

@@ -20,3 +20,4 @@ venv/
 faiss_index/sync_failures.json
 faiss_index_backup_3072/*.bak*
 *.bak*
+*.apk

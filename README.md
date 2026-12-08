@@ -73,3 +73,38 @@ konteks dokumen yang relevan.
   eksternal.
 - Jawaban terkait hukum merupakan ringkasan dokumen, bukan nasihat hukum
   profesional.
+
+## Backend FastAPI dan aplikasi Android Flet
+
+Streamlit tetap tersedia sebagai aplikasi web. Untuk menjalankan backend mobile,
+pasang dependensi API di server:
+
+```bash
+pip install -r requirements-api.txt
+uvicorn backend_api:app --host 0.0.0.0 --port 8000
+```
+
+Konfigurasikan kredensial Firebase dan Google/Gemini pada server saja
+(misalnya `FIREBASE_SERVICE_ACCOUNT`, `GOOGLE_API_KEY`,
+`GOOGLE_API_KEY_INDEX`, `GOOGLE_API_KEY_ADMIN`,
+`GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON`,
+`ADMIN_CODE_HASH`, `ADMIN_SESSION_SECRET`, dan `GUEST_CODE_HASH`). Jangan
+menanam rahasia provider ke APK. Saat server dimulai, backend membaca index FAISS
+yang telah tersedia; backend tidak membuat ulang embedding saat startup. Setelah
+sinkronisasi Drive yang dimulai admin memperbarui index, backend memuat hasil
+terbaru dari disk. Jika menggunakan alur OAuth Drive, simpan `credentials.json`
+di root backend; file tersebut tetap berada di server dan tidak ikut APK.
+
+Untuk menyiapkan klien, pasang dependensi terpisah yang ringan:
+
+```bash
+pip install -r requirements-mobile.txt
+flet build apk
+```
+
+Atur URL FastAPI pada panel **Pengaturan** di aplikasi mobile. URL disimpan
+secara lokal melalui Flet client storage; kredensial Firebase, Drive, dan Gemini
+tetap berada pada server. Atur server yang dapat dijangkau perangkat (HTTPS
+disarankan) sebelum menggunakan APK. Konfigurasi aplikasi Flet ada di
+`pyproject.toml`; alur ini menyiapkan sumber dan konfigurasi build, bukan
+men-deploy backend atau menerbitkan APK.

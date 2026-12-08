@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -130,11 +131,11 @@ SERVICE_ACCOUNT_FILE = PROJECT_ROOT / "service-account.json"
 
 def _load_service_account_credentials() -> service_account.Credentials | None:
     """Load service account credentials from Streamlit secrets or a local file."""
-    raw_json = None
+    raw_json = os.getenv("GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON", "").strip()
     try:
         import streamlit as st
 
-        if "gdrive_service_account_json" in st.secrets:
+        if not raw_json and "gdrive_service_account_json" in st.secrets:
             raw_json = str(st.secrets["gdrive_service_account_json"]).strip()
     except Exception as error:
         print(f"[gdrive_service] Gagal membaca secret service account: {error}")

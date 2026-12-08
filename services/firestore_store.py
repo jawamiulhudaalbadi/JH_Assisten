@@ -130,9 +130,17 @@ def get_firestore_client(credentials_json: str | None) -> Any | None:
         return None
 
 
-def get_device_firestore_client(client: Any | None) -> Any | None:
-    """Expose the client to device-scoped operations only after UID resolution."""
-    if not st.session_state.get("_device_uid_browser_resolved"):
+def get_device_firestore_client(
+    client: Any | None,
+    *,
+    device_resolved: bool | None = None,
+) -> Any | None:
+    """Expose a client only after the caller has resolved a persistent device UID."""
+    if device_resolved is None:
+        device_resolved = bool(
+            st.session_state.get("_device_uid_browser_resolved")
+        )
+    if not device_resolved:
         return None
     return client
 
